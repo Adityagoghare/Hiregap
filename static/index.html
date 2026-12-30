@@ -1,0 +1,85 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HireGap</title>
+<style>
+:root{--bg:#f2f4f6;--card:#fff;--ink:#14202b;--mute:#5b6b79;--line:#d8dee4;--acc:#0f6b6b;--ok:#1b7f4b;--warn:#a56a00;--bad:#b3322f}
+@media(prefers-color-scheme:dark){:root{--bg:#10171d;--card:#18222b;--ink:#e8eef3;--mute:#93a3b1;--line:#2a3846;--acc:#4cc3c3;--ok:#52c98a;--warn:#e5ac3a;--bad:#ef7a76}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Segoe UI",sans-serif}
+header{padding:20px 24px 0;max-width:980px;margin:auto}h1{margin:0;font-size:28px;letter-spacing:-.02em}
+header p{margin:4px 0 14px;color:var(--mute)}
+nav{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:inherit;color:var(--mute);cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:600}
+main{max-width:980px;margin:auto;padding:20px 24px 60px}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+label{display:block;font-weight:600;margin:10px 0 4px}
+textarea,input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px}
+textarea{min-height:130px}button.p{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer;margin-top:12px}
+@media(prefers-color-scheme:dark){button.p{color:#06201f}}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:14px}
+.tag{padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;border:1px solid}
+.matched{color:var(--ok)}.partial{color:var(--warn)}.missing{color:var(--bad)}
+.score{display:flex;gap:28px;align-items:baseline;flex-wrap:wrap}.big{font-size:56px;font-weight:700;line-height:1}
+.mute{color:var(--mute);font-size:14px}.err{color:var(--bad);margin-top:8px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid var(--line);color:var(--mute)}
+</style></head><body>
+<header><h1>HireGap</h1><p>See why your resume misses a job, and what to fix first. Only improve wording for skills you really have.</p>
+<nav role="tablist" id="tabs"></nav></header>
+<main>
+<section id="analyze"><div class="card">
+ <label for="title">Job title or company</label><input id="title" placeholder="Backend Developer, Acme">
+ <label for="file">Resume (PDF, DOCX or TXT, max 5 MB)</label><input id="file" type="file" accept=".pdf,.docx,.txt">
+ <label for="rtext">Or paste resume text</label><textarea id="rtext"></textarea>
+ <label for="jd">Job description</label><textarea id="jd"></textarea>
+ <p class="mute">Privacy: your file is read in memory and never saved. Only the extracted results are stored on your own computer. Settings can delete everything.</p>
+ <button class="p" id="go">Analyze resume</button><div class="err" id="err" role="alert"></div></div>
+ <div id="report"></div></section>
+<section id="history"><div class="card" id="hist"></div></section>
+<section id="roadmap"><div class="card" id="road"></div></section>
+<section id="interview"><div class="card">
+ <label for="an">Practice for which analysis?</label><select id="an"></select>
+ <button class="p" id="gq">Get questions</button><div id="qs"></div></div></section>
+<section id="tracker"><div class="card"><div class="row">
+ <input id="co" placeholder="Company" style="flex:1" aria-label="Company"><input id="ro" placeholder="Role" style="flex:1" aria-label="Role">
+ <input id="dt" type="date" style="flex:0 0 160px" aria-label="Date applied"><button class="p" id="ad" style="margin:0">Log application</button></div></div>
+ <div class="card" id="stat"></div><div class="card" id="apps"></div></section>
+<section id="settings"><div class="card"><h3>Your data</h3><p>Everything is stored in <code>hiregap.db</code> next to the app. Deleting removes all analyses, roadmap progress and applications.</p>
+ <button class="p" id="wipe">Delete all my data</button></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api=async(u,o)=>{const r=await fetch(u,o);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Request failed");return d};
+const J=(m,b)=>({method:m,headers:{"content-type":"application/json"},body:JSON.stringify(b)});
+const T=[["analyze","New analysis"],["history","History"],["roadmap","Roadmap"],["interview","Interview practice"],["tracker","Applications"],["settings","Settings"]];
+$("#tabs").innerHTML=T.map(([i,n])=>`<button role="tab" data-t="${i}">${n}</button>`).join("");
+function show(t){document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==t));
+ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t==t));
+ ({history:loadHist,roadmap:loadRoad,interview:loadAn,tracker:loadApps})[t]?.()}
+$("#tabs").onclick=e=>e.target.dataset.t&&show(e.target.dataset.t);
+const tag=s=>`<span class="tag ${s}">${s}</span>`;
+function render(d){$("#report").innerHTML=`<div class="card"><div class="score"><div><div class="big">${d.score}%</div><div class="mute">match now</div></div>
+<div><div class="big" style="color:var(--ok)">${d.projected}%</div><div class="mute">if you name your partial skills explicitly</div></div></div>
+<p class="mute">Required skills weigh 3, nice-to-have 1. Matched counts full, partial counts half, missing counts zero.</p></div>
+<div class="card"><table><tr><th>Skill</th><th>Importance</th><th>Status</th><th>Resume evidence</th></tr>${d.results.map(r=>`<tr><td>${esc(r.skill)}</td><td>${r.level}</td><td>${tag(r.status)}</td><td>${r.evidence?esc(r.evidence):'<span class="mute">not found</span>'}</td></tr>`).join("")}</table></div>
+<div class="card"><h3>Suggested fixes</h3>${d.suggestions.length?d.suggestions.map(s=>`<div><b>${esc(s.skill)}</b><blockquote>${esc(s.evidence)}</blockquote>${esc(s.advice)}</div>`).join("<hr>"):"<p class='mute'>No vague mentions found. For missing skills, learn them first (see Roadmap) before adding them to your resume.</p>"}</div>`}
+$("#go").onclick=async()=>{$("#err").textContent="";const f=new FormData();f.append("jd",$("#jd").value);f.append("title",$("#title").value||"Untitled role");f.append("resume_text",$("#rtext").value);
+ if($("#file").files[0])f.append("resume",$("#file").files[0]);$("#go").disabled=true;
+ try{render(await api("/api/analyze",{method:"POST",body:f}))}catch(e){$("#err").textContent=e.message}$("#go").disabled=false};
+async function loadHist(){const a=await api("/api/analyses");$("#hist").innerHTML=a.length?`<table><tr><th>Role</th><th>Date</th><th>Score</th><th>Projected</th><th></th></tr>${a.map(x=>`<tr><td>${esc(x.title)}</td><td>${x.created.slice(0,10)}</td><td>${x.score}%</td><td>${x.projected}%</td><td><button data-v="${x.id}">View</button></td></tr>`).join("")}</table>`:"<p class='mute'>No analyses yet. Run one in New analysis.</p>"}
+$("#hist").onclick=async e=>{if(e.target.dataset.v){render(await api("/api/analyses/"+e.target.dataset.v));show("analyze")}};
+async function loadRoad(){const r=await api("/api/roadmap");$("#road").innerHTML=r.length?`<p class="mute">Ranked by how often a gap shows up across your analyses.</p><table><tr><th></th><th>Skill</th><th>Seen in</th><th>Time</th><th>Prove it with a project</th></tr>${r.map(i=>`<tr><td><input type="checkbox" style="width:auto" data-d="${esc(i.skill)}" ${i.done?"checked":""} aria-label="Mark ${esc(i.skill)} complete"></td><td><a href="${i.link}" target="_blank" rel="noopener">${esc(i.skill)}</a> ${tag(i.status)}</td><td>${i.seen_in}/${i.of} jobs</td><td>about ${i.weeks} wk</td><td>${esc(i.project)}</td></tr>`).join("")}</table>`:"<p class='mute'>No gaps yet. Analyze a few job descriptions first.</p>"}
+$("#road").onchange=e=>e.target.dataset.d&&api("/api/roadmap/done",J("POST",{skill:e.target.dataset.d,done:e.target.checked}));
+async function loadAn(){const a=await api("/api/analyses");$("#an").innerHTML=a.map(x=>`<option value="${x.id}">${esc(x.title)} (${x.created.slice(0,10)})</option>`).join("")}
+$("#gq").onclick=async()=>{if(!$("#an").value)return;const q=await api("/api/interview/questions",J("POST",{analysis_id:+$("#an").value}));
+ $("#qs").innerHTML=`<p class="mute">Questions from: ${q.source}</p>`+q.questions.map((x,i)=>`<div class="card"><b>${esc(x)}</b><textarea data-q="${i}" aria-label="Your answer"></textarea><button class="p" data-f="${i}">Get feedback</button><div id="fb${i}"></div></div>`).join("");window.Q=q.questions};
+$("#qs").onclick=async e=>{const i=e.target.dataset.f;if(i==null)return;const a=$(`[data-q="${i}"]`).value;
+ const f=await api("/api/interview/feedback",J("POST",{question:window.Q[i],answer:a}));
+ $(`#fb${i}`).innerHTML=`<p>Correctness ${f.correctness}/5, depth ${f.depth}/5, clarity ${f.clarity}/5, structure ${f.structure}/5</p><p>${esc(f.summary)}</p><ul>${(f.strong_answer_includes||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`};
+async function loadApps(){const [a,s]=await Promise.all([api("/api/applications"),api("/api/stats")]);
+ $("#stat").innerHTML=`<b>${s.applications}</b> applications, <b>${s.callbacks}</b> callbacks (${s.callback_rate??"n/a"}%). Callback rate when match score is 70% or more: ${s.rate_when_score_70_plus??"n/a"}%, below 70%: ${s.rate_when_score_below_70??"n/a"}%.`;
+ $("#apps").innerHTML=a.length?`<table><tr><th>Company</th><th>Role</th><th>Date</th><th>Callback</th></tr>${a.map(x=>`<tr><td>${esc(x.company)}</td><td>${esc(x.role)}</td><td>${esc(x.applied_on)}</td><td><input type="checkbox" style="width:auto" data-c="${x.id}" ${x.callback?"checked":""} aria-label="Callback received"></td></tr>`).join("")}</table>`:"<p class='mute'>Log each application here to measure what actually works.</p>"}
+$("#ad").onclick=async()=>{if(!$("#co").value)return;await api("/api/applications",J("POST",{company:$("#co").value,role:$("#ro").value,applied_on:$("#dt").value}));$("#co").value=$("#ro").value="";loadApps()};
+$("#apps").onchange=async e=>{if(e.target.dataset.c){await api("/api/applications/"+e.target.dataset.c,J("PATCH",{callback:e.target.checked}));loadApps()}};
+$("#wipe").onclick=async()=>{if(confirm("Delete all analyses, roadmap progress and applications?")){await api("/api/data",{method:"DELETE"});alert("Deleted.")}};
+show("analyze");
+</script></body></html>

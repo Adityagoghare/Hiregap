@@ -1,0 +1,12 @@
+{"note": "SYNTHETIC examples. Replace with real, consented resume/JD pairs labeled by a mentor.",
+ "cases": [
+ {"resume": "Built a web app using Express with server routes and a SQL database. Deployed on cloud. Used Git and GitHub. Wrote unit tests with pytest.",
+  "jd": "Backend developer\nRequired: Node.js, REST APIs, PostgreSQL, Docker, AWS\nPreferred: Redis",
+  "expected": {"Node.js": "partial", "REST APIs": "partial", "PostgreSQL": "partial", "Docker": "missing", "AWS": "partial", "Redis": "missing"}},
+ {"resume": "Skills: Python, Pandas, NumPy, scikit-learn. Trained a machine learning classifier. Used Docker for deployment. Git, Linux.",
+  "jd": "Data scientist\nMust know Python, Pandas, Machine Learning\nExperience with Docker\nNice to have: Kubernetes",
+  "expected": {"Python": "matched", "Pandas": "matched", "Machine Learning": "matched", "Docker": "matched", "Kubernetes": "missing"}},
+ {"resume": "Built a React dashboard with TypeScript and Tailwind. Implemented REST endpoints. Set up GitHub Actions for automated deployment.",
+  "jd": "Frontend engineer: React, TypeScript, Tailwind CSS, Next.js, CI/CD, Jest",
+  "expected": {"React": "matched", "TypeScript": "matched", "Tailwind CSS": "matched", "Next.js": "missing", "CI/CD": "matched", "Testing": "missing"}}
+ ]}
